@@ -1,0 +1,219 @@
+version: '3.8'
+
+services:
+  # Databases with P2 naming
+  mysql-users-p2:
+    image: mysql:8.0
+    container_name: mysql-users-p2
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: user_service_db
+    ports:
+      - "3317:3306"
+    networks:
+      - revcart-p2-network
+
+  mysql-products-p2:
+    image: mysql:8.0
+    container_name: mysql-products-p2
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: product_service_db
+    ports:
+      - "3318:3306"
+    networks:
+      - revcart-p2-network
+
+  mysql-orders-p2:
+    image: mysql:8.0
+    container_name: mysql-orders-p2
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: order_service_db
+    ports:
+      - "3319:3306"
+    networks:
+      - revcart-p2-network
+
+  mysql-payments-p2:
+    image: mysql:8.0
+    container_name: mysql-payments-p2
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: payment_service_db
+    ports:
+      - "3320:3306"
+    networks:
+      - revcart-p2-network
+
+  mysql-delivery-p2:
+    image: mysql:8.0
+    container_name: mysql-delivery-p2
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: delivery_service_db
+    ports:
+      - "3321:3306"
+    networks:
+      - revcart-p2-network
+
+  mongodb-p2:
+    image: mongo:latest
+    container_name: mongodb-p2
+    ports:
+      - "27028:27017"
+    networks:
+      - revcart-p2-network
+
+  redis-p2:
+    image: redis:alpine
+    container_name: redis-p2
+    ports:
+      - "6389:6379"
+    networks:
+      - revcart-p2-network
+
+  # Config Server
+  config-server-p2:
+    build: ./infrastructure/config-server
+    container_name: config-server-p2
+    ports:
+      - "8898:8888"
+    networks:
+      - revcart-p2-network
+
+  # Microservices with P2 naming
+  user-service-p2:
+    build: ./backend-services/user-service
+    container_name: user-service-p2
+    ports:
+      - "8091:8081"
+    depends_on:
+      - mysql-users-p2
+      - config-server-p2
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-users-p2:3306/user_service_db
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+    networks:
+      - revcart-p2-network
+
+  product-service-p2:
+    build: ./backend-services/product-service
+    container_name: product-service-p2
+    ports:
+      - "8092:8082"
+    depends_on:
+      - mysql-products-p2
+      - config-server-p2
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-products-p2:3306/product_service_db
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+    networks:
+      - revcart-p2-network
+
+  cart-service-p2:
+    build: ./backend-services/cart-service
+    container_name: cart-service-p2
+    ports:
+      - "8093:8083"
+    depends_on:
+      - redis-p2
+      - config-server-p2
+    environment:
+      SPRING_REDIS_HOST: redis-p2
+    networks:
+      - revcart-p2-network
+
+  order-service-p2:
+    build: ./backend-services/order-service
+    container_name: order-service-p2
+    ports:
+      - "8094:8084"
+    depends_on:
+      - mysql-orders-p2
+      - config-server-p2
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-orders-p2:3306/order_service_db
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+    networks:
+      - revcart-p2-network
+
+  payment-service-p2:
+    build: ./backend-services/payment-service
+    container_name: payment-service-p2
+    ports:
+      - "8095:8085"
+    depends_on:
+      - mysql-payments-p2
+      - config-server-p2
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-payments-p2:3306/payment_service_db
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+    networks:
+      - revcart-p2-network
+
+  delivery-service-p2:
+    build: ./backend-services/delivery-service
+    container_name: delivery-service-p2
+    ports:
+      - "8096:8086"
+    depends_on:
+      - mysql-delivery-p2
+      - config-server-p2
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql-delivery-p2:3306/delivery_service_db
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+    networks:
+      - revcart-p2-network
+
+  notification-service-p2:
+    build: ./backend-services/notification-service
+    container_name: notification-service-p2
+    ports:
+      - "8097:8087"
+    depends_on:
+      - mongodb-p2
+      - config-server-p2
+    environment:
+      SPRING_DATA_MONGODB_URI: mongodb://mongodb-p2:27017/notification_service_db
+    networks:
+      - revcart-p2-network
+
+  analytics-service-p2:
+    build: ./backend-services/analytics-service
+    container_name: analytics-service-p2
+    ports:
+      - "8098:8088"
+    depends_on:
+      - mongodb-p2
+      - config-server-p2
+    environment:
+      SPRING_DATA_MONGODB_URI: mongodb://mongodb-p2:27017/analytics_service_db
+    networks:
+      - revcart-p2-network
+
+  api-gateway-p2:
+    build: ./backend-services/api-gateway
+    container_name: api-gateway-p2
+    ports:
+      - "8099:8080"
+    depends_on:
+      - user-service-p2
+      - product-service-p2
+      - cart-service-p2
+      - order-service-p2
+      - payment-service-p2
+      - delivery-service-p2
+      - notification-service-p2
+      - analytics-service-p2
+    networks:
+      - revcart-p2-network
+
+networks:
+  revcart-p2-network:
+    driver: bridge
